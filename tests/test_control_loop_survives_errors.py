@@ -39,10 +39,20 @@ def test_the_control_loop_catches_every_exception():
     )
 
 
-def test_an_unexpected_error_is_logged_with_its_traceback():
+def test_an_unexpected_error_goes_to_the_loop_error_log():
+    """LoopErrorLog logs it - with its traceback the first time (test_loop_error_log.py)."""
     handler = next(
         h
         for h in _handlers_around_the_control_pass()
         if ast.unparse(h.type) == "Exception"
     )
-    assert "logger.exception" in ast.unparse(handler)
+    assert "self._control_loop_errors.failed(" in ast.unparse(handler)
+
+
+def test_a_pass_that_goes_through_ends_a_run_of_failures():
+    loop = _method("__update_state_loop_control_loop")
+    for node in ast.walk(loop):
+        if isinstance(node, ast.Try) and "__run_control_loop" in ast.unparse(node.body):
+            assert "self._control_loop_errors.succeeded()" in ast.unparse(node.body)
+            return
+    raise AssertionError("the control loop no longer guards __run_control_loop")
