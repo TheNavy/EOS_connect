@@ -88,7 +88,9 @@ _BATTERYLIFE_STATE_REG = Reg.SETTINGS_Settings_CGwacs_BatteryLife_State
 _BATTERYLIFE_STATE_GROUPS = (
     (1, 2, 3, 4, 5, 6, 7, 8),  # BatteryLife enabled
     (9,),  # keep batteries charged
-    (10, 11, 12),  # BatteryLife disabled
+    # 0 is "unused, BatteryLife disabled": a GX that reports it is in the same group,
+    # so it is restored as 10 and read back without a warning.
+    (10, 11, 12, 0),  # BatteryLife disabled
 )
 
 

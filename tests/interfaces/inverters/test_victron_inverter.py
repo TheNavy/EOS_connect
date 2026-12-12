@@ -950,3 +950,38 @@ class TestVictronRestoreBatteryLifeState:
             gx_victron.restore_ess_state()
 
         assert "leaving it as the GX device set it" in caplog.text
+
+    @pytest.mark.parametrize("shown", [0, 10, 11, 12])
+    def test_a_gx_showing_any_disabled_state_is_restored_without_a_warning(
+        self, gx_victron, shown, caplog
+    ):
+        """0 ("unused, BatteryLife disabled") belongs with 10-12: written as 10, read as any."""
+        gx_victron.client.store[ADDR_BL_STATE] = 10
+        gx_victron.save_ess_state()
+        gx_victron.client.battery_above_minimum = True
+        original = GxBatteryLifeClient.write_register
+
+        def show(client, address, value, device_id=None, unit=None):
+            original(client, address, value, device_id=device_id, unit=unit)
+            if int(address) == ADDR_BL_STATE:
+                client.store[ADDR_BL_STATE] = shown
+            return True
+
+        gx_victron.client.write_register = show.__get__(gx_victron.client)
+
+        with caplog.at_level(logging.WARNING, logger=victron_mod.logger.name):
+            gx_victron.restore_ess_state()
+
+        assert (ADDR_BL_STATE, 10) in gx_victron.client.writes
+        assert "leaving it as the GX device set it" not in caplog.text
+
+    def test_a_saved_0_is_restored_as_10(self, gx_victron):
+        """0 is for reading only; the group's value to write is 10."""
+        gx_victron.client.store[ADDR_BL_STATE] = 0
+        gx_victron.save_ess_state()
+        gx_victron.client.writes.clear()
+
+        gx_victron.restore_ess_state()
+
+        assert (ADDR_BL_STATE, 10) in gx_victron.client.writes
+        assert (ADDR_BL_STATE, 0) not in gx_victron.client.writes
